@@ -22,6 +22,7 @@ class BanditTester:
         self.debug = debug
         self.nosec_lines = nosec_lines
         self.metrics = metrics
+        self.skipped_nosec_tests = set()
 
     def run_tests(self, raw_context, checktype):
         """Runs all tests for a certain type of check, for example
@@ -90,6 +91,9 @@ class BanditTester:
                             LOG.debug(
                                 f"skipped, nosec for test {result.test_id}"
                             )
+                            self._mark_nosec_test_skipped(
+                                temp_context, result.test_id
+                            )
                             self.metrics.note_skipped_test()
                             continue
 
@@ -109,6 +113,9 @@ class BanditTester:
                     if (
                         nosec_tests_to_skip
                         and test._test_id in nosec_tests_to_skip
+                        and not self._nosec_test_was_skipped(
+                            temp_context, test._test_id
+                        )
                     ):
                         LOG.warning(
                             f"nosec encountered ({test._test_id}), but no "
@@ -152,6 +159,20 @@ class BanditTester:
             nosec_tests_to_skip.update(context_tests)
 
         return nosec_tests_to_skip
+
+    def _mark_nosec_test_skipped(self, context, test_id):
+        filename = context["filename"]
+        for lineno in context["linerange"]:
+            nosec = self.nosec_lines.get(lineno)
+            if nosec and test_id in nosec:
+                self.skipped_nosec_tests.add((filename, lineno, test_id))
+
+    def _nosec_test_was_skipped(self, context, test_id):
+        filename = context["filename"]
+        return any(
+            (filename, lineno, test_id) in self.skipped_nosec_tests
+            for lineno in context["linerange"]
+        )
 
     @staticmethod
     def report_error(test, context, error):

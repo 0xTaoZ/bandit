@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import os
 from contextlib import contextmanager
+from unittest import mock
 
 import testtools
 
@@ -450,6 +451,18 @@ class FunctionalTests(testtools.TestCase):
         }
         self.check_example(example_file, expect)
         self.check_metrics(example_file, expect_stats)
+
+    def test_nosec_suppresses_followup_warnings_on_same_line(self):
+        """Test specific nosec comments on multi-node expressions."""
+        expect = {
+            "SEVERITY": {"UNDEFINED": 0, "LOW": 0, "MEDIUM": 0, "HIGH": 0},
+            "CONFIDENCE": {"UNDEFINED": 0, "LOW": 0, "MEDIUM": 0, "HIGH": 0},
+        }
+
+        with mock.patch("bandit.core.tester.LOG.warning") as warning:
+            self.check_example("nosec_line_warnings.py", expect)
+
+        warning.assert_not_called()
 
     def test_ssl_insecure_version(self):
         """Test for insecure SSL protocol versions."""
